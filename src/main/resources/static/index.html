@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RabbitMQ Message Publisher</title>
+  <style>
+    :root {
+      --bg: #f3efe6;
+      --paper: #fffdf7;
+      --ink: #1f2937;
+      --muted: #5b6470;
+      --line: #d7d0c1;
+      --accent: #0d9488;
+      --accent-dark: #0f766e;
+      --danger: #d14343;
+      --danger-dark: #b02a2a;
+      --shadow: 0 10px 30px rgba(53, 49, 40, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Noto Sans KR", "Pretendard", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 10% 10%, #fff6df 0%, transparent 32%),
+        radial-gradient(circle at 90% 5%, #d7f2ee 0%, transparent 30%),
+        radial-gradient(circle at 90% 95%, #f9e6e6 0%, transparent 25%),
+        var(--bg);
+      padding: 24px;
+    }
+
+    .shell {
+      max-width: 920px;
+      margin: 0 auto;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      animation: reveal 480ms ease-out;
+    }
+
+    .header {
+      padding: 28px 28px 18px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(130deg, #fff, #f7f3e8);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.45rem, 2.6vw, 2rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .sub {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 18px 28px;
+      border-bottom: 1px solid var(--line);
+      align-items: center;
+    }
+
+    button {
+      border: 0;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      padding: 11px 16px;
+      cursor: pointer;
+      transition: transform 110ms ease, opacity 110ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .start {
+      color: #fff;
+      background: var(--accent);
+    }
+
+    .start:hover {
+      background: var(--accent-dark);
+    }
+
+    .stop {
+      color: #fff;
+      background: var(--danger);
+    }
+
+    .stop:hover {
+      background: var(--danger-dark);
+    }
+
+    .refresh {
+      background: #ebf0f5;
+      color: #263241;
+    }
+
+    .status {
+      margin-left: auto;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .status .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      margin-right: 6px;
+      vertical-align: middle;
+      background: #9ca3af;
+    }
+
+    .status.running .dot {
+      background: #22c55e;
+      box-shadow: 0 0 0 5px rgba(34, 197, 94, 0.18);
+    }
+
+    .messages {
+      padding: 18px 22px 24px;
+    }
+
+    .message-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 10px;
+    }
+
+    .item {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: #fff;
+      display: grid;
+      gap: 5px;
+      animation: rise 260ms ease;
+    }
+
+    .meta {
+      font-size: 0.81rem;
+      color: var(--muted);
+    }
+
+    .content {
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 1rem;
+      letter-spacing: 0.01em;
+      word-break: break-all;
+    }
+
+    .empty {
+      color: var(--muted);
+      border: 1px dashed var(--line);
+      border-radius: 12px;
+      padding: 18px;
+      text-align: center;
+      background: #fff;
+    }
+
+    @keyframes reveal {
+      from {
+        transform: translateY(10px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    @keyframes rise {
+      from {
+        transform: translateY(4px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    @media (max-width: 720px) {
+      body {
+        padding: 12px;
+      }
+
+      .header,
+      .controls,
+      .messages {
+        padding-left: 14px;
+        padding-right: 14px;
+      }
+
+      .status {
+        margin-left: 0;
+        width: 100%;
+        padding-top: 6px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="header">
+      <h1>RabbitMQ 메시지 발행 제어판</h1>
+      <div class="sub">시작/중지 버튼으로 랜덤 메시지 발행을 제어하고 최근 메시지를 확인합니다.</div>
+    </header>
+
+    <section class="controls">
+      <button id="startBtn" class="start">발행 시작</button>
+      <button id="stopBtn" class="stop">발행 중지</button>
+      <button id="refreshBtn" class="refresh">목록 새로고침</button>
+      <div id="statusView" class="status"><span class="dot"></span>상태 확인 중...</div>
+    </section>
+
+    <section class="messages">
+      <ul id="messageList" class="message-list"></ul>
+      <div id="emptyState" class="empty">아직 생성된 메시지가 없습니다.</div>
+    </section>
+  </main>
+
+  <script>
+    const statusView = document.getElementById("statusView");
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const messageList = document.getElementById("messageList");
+    const emptyState = document.getElementById("emptyState");
+
+    let pollingHandle = null;
+
+    async function callApi(url, method = "GET") {
+      const response = await fetch(url, { method });
+      if (!response.ok) {
+        throw new Error("API 호출 실패: " + response.status);
+      }
+      return response.json();
+    }
+
+    function formatDate(isoString) {
+      if (!isoString) {
+        return "";
+      }
+      const date = new Date(isoString);
+      return date.toLocaleString();
+    }
+
+    function updateStatus(running) {
+      statusView.classList.toggle("running", !!running);
+      statusView.innerHTML = `<span class="dot"></span>${running ? "실행 중" : "정지됨"}`;
+      startBtn.disabled = running;
+      stopBtn.disabled = !running;
+    }
+
+    function renderMessages(messages) {
+      messageList.innerHTML = "";
+      if (!messages || messages.length === 0) {
+        emptyState.style.display = "block";
+        return;
+      }
+
+      emptyState.style.display = "none";
+
+      messages.forEach((m) => {
+        const item = document.createElement("li");
+        item.className = "item";
+        item.innerHTML = `
+          <div class="meta">#${m.id} | ${formatDate(m.publishedAt)}</div>
+          <div class="content">${m.content}</div>
+        `;
+        messageList.appendChild(item);
+      });
+    }
+
+    async function refreshAll() {
+      try {
+        const [status, result] = await Promise.all([
+          callApi("/api/publisher/status"),
+          callApi("/api/publisher/messages?limit=50")
+        ]);
+        updateStatus(status.running);
+        renderMessages(result.messages);
+      } catch (error) {
+        statusView.classList.remove("running");
+        statusView.innerHTML = `<span class="dot"></span>오류: ${error.message}`;
+      }
+    }
+
+    async function startPublisher() {
+      try {
+        const result = await callApi("/api/publisher/start", "POST");
+        updateStatus(result.running);
+        await refreshAll();
+      } catch (error) {
+        alert(error.message);
+      }
+    }
+
+    async function stopPublisher() {
+      try {
+        const result = await callApi("/api/publisher/stop", "POST");
+        updateStatus(result.running);
+        await refreshAll();
+      } catch (error) {
+        alert(error.message);
+      }
+    }
+
+    startBtn.addEventListener("click", startPublisher);
+    stopBtn.addEventListener("click", stopPublisher);
+    refreshBtn.addEventListener("click", refreshAll);
+
+    refreshAll();
+    pollingHandle = setInterval(refreshAll, 2000);
+    window.addEventListener("beforeunload", () => {
+      if (pollingHandle) {
+        clearInterval(pollingHandle);
+      }
+    });
+  </script>
+</body>
+</html>
